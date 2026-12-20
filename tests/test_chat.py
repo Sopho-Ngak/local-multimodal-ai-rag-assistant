@@ -58,6 +58,7 @@ class ChatEndpointTest(unittest.TestCase):
             self.assertEqual(response.json(), {
                 "session_id": "session-1",
                 "answer": "Example answer",
+                "media": [],
                 "tools_used": [],
                 "sources": [chunk],
             })

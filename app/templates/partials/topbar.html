@@ -1,0 +1,12 @@
+<header class="topbar">
+  <div class="breadcrumbs"><span>Workspace</span><span class="breadcrumb-separator">/</span><strong>{{ page_title }}</strong></div>
+  <div class="topbar-account">
+    <span class="account-chip"><span class="online-dot"></span> Admin: {{ user }}</span>
+    {% if csrf_token %}
+    <form action="/logout" method="post" class="mobile-signout">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="sign-out">Sign out</button>
+    </form>
+    {% endif %}
+  </div>
+</header>

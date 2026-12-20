@@ -1,0 +1,37 @@
+<aside class="sidebar">
+  <a class="brand" href="/admin" aria-label="Context home">
+    <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    <span>context<span class="brand-dot">.</span></span>
+  </a>
+  <div class="sidebar-label">YOUR WORKSPACE</div>
+  <nav aria-label="Workspace navigation">
+    <a class="nav-link {% if active_page == 'library' %}active{% endif %}" href="/admin" {% if active_page == 'library' %}aria-current="page"{% endif %}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H10v16H5.5A1.5 1.5 0 0 1 4 18.5zM10 5h7.5A1.5 1.5 0 0 1 19 6.5V20h-9M13 8h3M13 11h3"/></svg>
+      Knowledge library
+    </a>
+    <a class="nav-link {% if active_page == 'chat' %}active{% endif %}" href="/admin/chat" {% if active_page == 'chat' %}aria-current="page"{% endif %}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 5.5A2.5 2.5 0 0 1 7.5 3h9A2.5 2.5 0 0 1 19 5.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-4.5 4v-4.2A2.5 2.5 0 0 1 5 12.5z"/><path d="M8.5 8h7M8.5 11h5"/></svg>
+      Ask Sopho
+    </a>
+    <a class="nav-link" href="/admin#add-source">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 16V4m-4 4 4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>
+      Add a source
+    </a>
+  </nav>
+  <div class="sidebar-bottom">
+    <div class="sidebar-note">
+      <span class="note-icon">✳</span>
+      <p><strong>Better context,<br>better answers.</strong><br><span>Give your assistant the knowledge it needs.</span></p>
+    </div>
+    <div class="profile">
+      <span class="avatar">{{ user[:1] | upper }}</span>
+      <div class="profile-details"><strong>{{ user }}</strong><span>Administrator</span></div>
+      {% if csrf_token %}
+      <form action="/logout" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="sign-out">Sign out</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+</aside>

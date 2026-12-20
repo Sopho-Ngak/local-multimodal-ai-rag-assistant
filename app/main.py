@@ -1,13 +1,16 @@
 from pathlib import Path
+import json
 import logging
 import secrets
 import shutil
 from urllib.parse import urlsplit
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from markdown_it import MarkdownIt
+from pydantic import BaseModel, Field
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.auth import (
@@ -21,6 +24,10 @@ from app.auth import (
 from app.config import settings
 from app.db import pool
 from app.ingestion.pipeline import ingest_file
+from app.agent.memory import clear_session, get_history
+from app.agent.rag_chain import ask_rag, stream_rag
+from app.auth import verify_api_key
+from app.retrieval.hybrid_search import hybrid_search
 
 app = FastAPI(title="Local Multimodal RAG Assistant")
 if not settings.session_secret:
@@ -41,6 +48,8 @@ app.mount("/uploads", StaticFiles(directory=settings.upload_dir), name="uploads"
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 
 templates = Jinja2Templates(directory="app/templates")
+markdown = MarkdownIt("commonmark", {"html": False})
+markdown.disable("image")
 
 
 @app.middleware("http")
@@ -114,6 +123,69 @@ def admin_portal(request: Request, user: str = Depends(verify_admin)):
         name="admin.html",
         context={"documents": docs, "user": user, "csrf_token": request.session.get("csrf_token", "")},
     )
+
+
+@app.get("/admin/chat", response_class=HTMLResponse)
+def admin_chat(request: Request, user: str = Depends(verify_admin)):
+    chat_id = request.session.setdefault("chat_id", secrets.token_urlsafe(32))
+    history = get_history(chat_id, limit=50)
+    messages = [
+        {
+            "role": role,
+            "content": markdown.render(content) if role == "assistant" else content,
+        }
+        for role, content in history
+        if role in ("user", "assistant")
+    ]
+    return templates.TemplateResponse(
+        request=request,
+        name="chat.html",
+        context={
+            "user": user,
+            "csrf_token": request.session["csrf_token"],
+            "messages": messages,
+        },
+    )
+
+
+class AdminChatRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=4000)
+
+
+@app.post("/admin/chat/messages")
+async def admin_chat_message(
+    payload: AdminChatRequest,
+    request: Request,
+    _: str = Depends(verify_admin),
+):
+    question = payload.question.strip()
+    if not question:
+        raise HTTPException(status_code=422, detail="Please enter a question.")
+    chat_id = request.session.get("chat_id")
+    if not chat_id:
+        raise HTTPException(status_code=409, detail="Reload the chat page before sending a message.")
+
+    async def events():
+        try:
+            async for event in stream_rag(question, session_id=chat_id):
+                if event["type"] == "done":
+                    event["answer_html"] = markdown.render(event["answer"])
+                yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+        except Exception:
+            logging.getLogger(__name__).exception("Admin assistant stream failed")
+            yield 'data: {"type":"error","message":"The assistant could not complete its answer. Check the assistant services and try again."}\n\n'
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={"X-Accel-Buffering": "no"},
+    )
+
+
+@app.post("/admin/chat/new")
+def new_admin_chat(request: Request, _: str = Depends(verify_admin)):
+    request.session["chat_id"] = secrets.token_urlsafe(32)
+    return {"status": "started"}
 
 
 @app.post("/admin/upload", response_class=HTMLResponse)
@@ -233,15 +305,6 @@ def _fetch_documents():
         for r in rows
     ]
     
-from pydantic import BaseModel
-from app.auth import verify_api_key
-from app.agent.rag_chain import ask_rag
-from app.retrieval.hybrid_search import hybrid_search
-
-
-from app.agent.memory import clear_session
-
-
 class ChatRequest(BaseModel):
     question: str
     session_id: str = "default"

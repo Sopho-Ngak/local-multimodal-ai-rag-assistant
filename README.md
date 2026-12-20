@@ -8,12 +8,18 @@ Admins can continuously ingest `.txt`, `.md`, `.pdf` (including embedded images)
 
 ## Screenshots & Demo
 
+### Login Page
+![login page](app/docs/images/login.png)
+
 ### Internal Admin Portal (Upload, Inspect Chunks & Manage Knowledge Base)
 
-![Admin Portal Screenshot](docs/images/admin-portal-placeholder.png)
+![Admin Portal Screenshot](app/docs/images/knowledg_base_main_page.png)
 
 ### Chunk Inspector (Dual Embeddings & Extracted Visual Assets)
-![Chunk Inspector Screenshot](docs/images/chunk-inspector-placeholder.png)
+![Chunk Inspector Screenshot](app/docs/images/knowledg_base_main_inspect.png)
+
+### AI Assistant Chat from the Admin Panel
+![AI assistant chat](app/docs/images/explore%20AI%20chat.png)
 
 ---
 
@@ -33,6 +39,7 @@ Admins can continuously ingest `.txt`, `.md`, `.pdf` (including embedded images)
   - **Reciprocal Rank Fusion (RRF)** combining semantic text search, keyword search, and CLIP visual search.
 - **Cross-Encoder Reranking:** Refines RRF candidates with a local `cross-encoder/ms-marco-MiniLM-L-6-v2` model before passing top chunks to the LLM.
 - **Media-Rich RAG Responses:** Returns a dedicated `media` array alongside citations so frontend apps can render inline `<img>`, `<video>` (seeking to the exact timestamp), and `<audio>` players.
+- **Admin Assistant:** Test uploaded knowledge in a session-protected chat with streamed answers, retrieved excerpts, and media previews.
 - **Persistent Short-Term Memory:** Tracks conversation context per `session_id` in PostgreSQL.
 - **Standalone MCP Microservice & Automatic Tool Calling:**
   - Independent MCP server (`mcp-server/`) running over HTTP/SSE exposing live tools (`get_kb_stats`, `calculate`).
@@ -50,7 +57,7 @@ flowchart TB
 
     subgraph Interface["1. Interface & API Layer"]
         Portal["Internal Admin Portal<br/>(FastAPI + HTMX)"]
-        API["FastAPI REST API<br/>(/api/chat, /api/search, /api/mcp/*)"]
+        API["FastAPI REST API<br/>(/api/chat, /api/mcp/*)"]
     end
 
     subgraph Ingestion["2. Multimodal Ingestion Pipeline"]
@@ -76,8 +83,10 @@ flowchart TB
         MCPServer["Standalone MCP Server<br/>(Separate Codebase)"]
     end
 
-    Admin -->|Upload / Delete / Inspect| Portal
+    Admin -->|Upload / Delete / Inspect / Chat| Portal
     Portal --> Parser --> Chunker --> Embedder --> PGVec
+    Portal -->|Stream answers| Agent
+    Portal <--> MemoryDB
 
     ClientApp -->|POST /api/chat| API
     API <--> MemoryDB
@@ -107,25 +116,24 @@ flowchart TB
 ## Project Structure
 
 ```text
-local-multimodal-rag-mcp/
-├── local-rag-assistant/
-│   ├── .env.example
-│   ├── requirements.txt
-│   ├── sql/
-│   │   └── init_db.sql                 # Extensions, dual vector schema, HNSW & GIN indexes
-│   ├── app/
-│   │   ├── main.py                     # FastAPI routes (API + Admin UI)
-│   │   ├── config.py                   # Pydantic settings
-│   │   ├── auth.py                     # Admin sessions & X-API-Key verification
-│   │   ├── db.py                       # psycopg connection pool with pgvector
-│   │   ├── ingestion/                  # Multimodal parsing, chunking, dual embeddings
-│   │   ├── retrieval/                  # Hybrid search (RRF), reranker, media fetcher
-│   │   ├── agent/                      # Memory, MCP client/tool bridge, RAG chain
-│   │   └── templates/                  # HTMX Admin Portal & Chunk Inspector
-│   └── uploads/                        # Uploaded raw files & extracted assets
+local-multimodal-ai-rag-assistant/
+├── requirements.txt
+├── sql/
+│   └── init_db.sql                     # Database schema and indexes
+├── app/
+│   ├── main.py                         # FastAPI routes (API + Admin UI)
+│   ├── config.py                       # Pydantic settings
+│   ├── auth.py                         # Admin sessions & X-API-Key verification
+│   ├── db.py                           # psycopg connection pool with pgvector
+│   ├── ingestion/                      # Multimodal parsing, chunking, dual embeddings
+│   ├── retrieval/                      # Hybrid search, reranker, media fetcher
+│   ├── agent/                          # Memory, MCP client/tool bridge, RAG chain
+│   ├── static/                         # Portal and chat styles and scripts
+│   └── templates/                      # Admin portal, assistant, and chunk inspector
+├── uploads/                            # Uploaded raw files & extracted assets
 └── mcp-server/                         # Standalone MCP microservice
     ├── requirements.txt
-    └── server.py                       # FastMCP server exposing external tools
+    └── server.py                       # MCP server exposing external tools
 ```
 
 ---
@@ -157,13 +165,12 @@ Create the database and apply the schema:
 
 ```bash
 createdb -U postgres rag_db
-psql -U postgres -d rag_db -f rag/sql/init_db.sql
+psql -U postgres -d rag_db -f sql/init_db.sql
 ```
 
 ### 3. Configure & Run the FastAPI RAG App
 
 ```bash
-cd local-multimodal-ai-rag-assistant
 python -m venv .venv
 
 # Linux / macOS / WSL
@@ -174,7 +181,7 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Create a `.env` file in `local-rag-assistant/`:
+Create a `.env` file in the repository root:
 
 ```env
 DATABASE_URL=postgresql://postgres:YOUR_PASSWORD@localhost:5432/rag_db
@@ -211,20 +218,49 @@ uvicorn app.main:app --reload
 ```
 
 - **Admin Portal:** `http://localhost:8000/admin`
+- **Admin Assistant:** `http://localhost:8000/admin/chat` (sign in first)
 - **API Docs (Swagger UI):** `http://localhost:8000/docs`
+
+### Using the Admin Assistant
+
+1. Sign in, upload and index a document in **Knowledge library**, then select **Ask Sopho**.
+2. Ask a question about the document. The answer streams as it is generated; expand a retrieved source to inspect its excerpt. Available image, video, and audio attachments appear with the answer.
+3. Use **New conversation** to start a separate chat. This does not delete previous messages from the database.
+
+The assistant uses the last six messages as context. Reloading the page during
+the same login session restores up to 50 text messages, but not their retrieved
+excerpts or media previews. Check the retrieved context: answers can be inaccurate.
 
 ### 4. Start the Standalone MCP Server
 
-Open a second terminal:
+Open a second terminal at the repository root, activate the same virtual environment,
+and start the server:
 
 ```bash
+source .venv/bin/activate
 cd mcp-server
 pip install -r requirements.txt
 export DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@localhost:5432/rag_db"
 python server.py
 ```
 
-The MCP server runs independently on `http://localhost:8001/sse` and is automatically discovered by the FastAPI assistant.
+On Windows PowerShell, activate with `.venv\Scripts\activate` and set the database
+URL with `$env:DATABASE_URL = "postgresql://postgres:YOUR_PASSWORD@localhost:5432/rag_db"`.
+
+The MCP server runs independently on `http://localhost:8001/sse`. Both the admin
+assistant and `/api/chat` discover tools from this endpoint for every question, so
+the service must be running and reachable even for document-only questions. The
+client currently uses this fixed localhost address. The server listens on all
+interfaces; restrict network access to port 8001 when running on a shared host.
+
+If chat reports a service error or the application logs show an MCP connection
+timeout, check that the MCP process is running and accessible from the FastAPI
+process, then retry. To verify tool discovery, use the configured API key:
+
+```bash
+curl --fail --max-time 15 "http://localhost:8000/api/mcp/tools" \
+  -H "X-API-Key: YOUR_API_KEY"
+```
 
 ---
 
@@ -301,7 +337,7 @@ curl -s -X DELETE "http://localhost:8000/api/chat/demo-session" \
 ## Roadmap
 
 - [ ] Add local Whisper transcription (`faster-whisper`) for video and audio speech indexing
-- [ ] Add an interactive chat test page inside the Admin Portal with inline image/video/audio rendering
+- [x] Add an interactive chat test page inside the Admin Portal with inline image/video/audio rendering
 - [ ] Add Docker Compose deployment profile and CORS configuration for external frontends
 
 ---

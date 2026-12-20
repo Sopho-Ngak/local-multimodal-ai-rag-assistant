@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>Ask Sopho | Context</title>
+  <link rel="stylesheet" href="/static/portal.css">
+  <link rel="stylesheet" href="/static/chat.css">
+  <script src="/static/chat.js" defer></script>
+</head>
+<body class="portal-page">
+  <div class="app-shell">
+    {% set active_page = "chat" %}
+    {% set page_title = "Ask Sopho" %}
+    {% include "partials/sidebar.html" %}
+    <main class="main-content chat-main">
+      {% include "partials/topbar.html" %}
+      <div class="chat-content">
+        <div class="chat-heading">
+          <div>
+            <div class="eyebrow"><span class="eyebrow-line"></span> YOUR KNOWLEDGE ASSISTANT</div>
+            <h1>Meet <em>Sopho.</em></h1>
+            <p>A little conversation. A lot more clarity.</p>
+          </div>
+          <button type="button" class="button chat-new" id="new-chat"><span aria-hidden="true">＋</span> New conversation</button>
+        </div>
+
+        <section class="chat-frame" aria-label="Conversation with Sopho">
+          <div class="chat-frame-header">
+            <div class="assistant-identity">
+              <span class="assistant-avatar" aria-hidden="true">✳</span>
+              <div><strong>Sopho</strong><span>Your knowledge assistant</span></div>
+            </div>
+            <span class="chat-context-badge"><span aria-hidden="true">✦</span> YOUR KNOWLEDGE, CONNECTED</span>
+          </div>
+          <div class="chat-scroll" id="chat-scroll">
+            <div class="chat-welcome" id="chat-welcome" {% if messages %}hidden{% endif %}>
+              <div class="welcome-art" aria-hidden="true"><span>✳</span></div>
+              <div class="eyebrow">A THOUGHTFUL PLACE TO EXPLORE</div>
+              <h2>What would you like<br>to <em>discover?</em></h2>
+              <p>Ask a question about your sources and see the context Sopho retrieves to help answer it.</p>
+              <div class="prompt-grid" aria-label="Suggested questions">
+                <button type="button" class="prompt-card" data-prompt="What topics are covered in my uploaded documents?"><span>01</span><strong>Explore my library</strong><small>What topics are covered in my uploaded documents?</small><b aria-hidden="true">↗</b></button>
+                <button type="button" class="prompt-card" data-prompt="Summarize the main ideas in my knowledge base."><span>02</span><strong>Find the big picture</strong><small>Summarize the main ideas in my knowledge base.</small><b aria-hidden="true">↗</b></button>
+                <button type="button" class="prompt-card" data-prompt="What key details should I know from my documents?"><span>03</span><strong>Discover key details</strong><small>What key details should I know from my documents?</small><b aria-hidden="true">↗</b></button>
+              </div>
+            </div>
+            <div class="chat-messages" id="chat-messages" role="log" aria-live="polite" aria-relevant="additions">
+              {% for message in messages %}
+              <article class="chat-message {{ 'is-user' if message.role == 'user' else 'is-assistant' }}">
+                <span class="message-avatar" aria-hidden="true">{{ user[:1] | upper if message.role == 'user' else '✳' }}</span>
+                <div class="message-body">
+                  <div class="message-label">{{ 'You' if message.role == 'user' else 'Sopho' }}</div>
+                  {% if message.role == 'assistant' %}<div class="message-text markdown">{{ message.content | safe }}</div>
+                  {% else %}<div class="message-text user-text">{{ message.content }}</div>{% endif %}
+                </div>
+              </article>
+              {% endfor %}
+            </div>
+          </div>
+          <div class="composer-area">
+            <div id="chat-error" class="chat-error" role="alert" hidden></div>
+            <form id="chat-form" class="chat-composer">
+              <label class="sr-only" for="chat-question">Ask Sopho a question</label>
+              <textarea id="chat-question" name="question" rows="1" maxlength="4000" placeholder="Ask anything about your knowledge..." required></textarea>
+              <button type="submit" class="send-button" id="send-message" aria-label="Send message">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
+              </button>
+            </form>
+            <div class="composer-hint"><span>✳ &nbsp; Answers can be inaccurate. Review the retrieved context.</span><span>ENTER TO SEND · SHIFT + ENTER FOR A NEW LINE</span></div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</body>
+</html>
