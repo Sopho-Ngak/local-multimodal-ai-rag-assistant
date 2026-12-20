@@ -1,0 +1,29 @@
+<section class="bg-white p-6 rounded-xl shadow-sm border space-y-4">
+  <div class="flex items-center justify-between border-b pb-3">
+    <h3 class="font-semibold text-lg">Chunks for: {{ doc_name }}</h3>
+    <button onclick="this.closest('section').remove()" class="text-xs text-slate-500 hover:text-slate-800">Close ✕</button>
+  </div>
+  <div class="space-y-3 max-h-[500px] overflow-y-auto pr-2">
+    {% for c in chunks %}
+    <div class="p-3 border rounded-lg bg-slate-50 space-y-2">
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span class="font-bold">#{{ c.chunk_index }}</span>
+        <span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-700">{{ c.modality }}</span>
+        <span class="px-2 py-0.5 rounded {% if c.has_text_vec %}bg-emerald-100 text-emerald-700{% else %}bg-slate-200 text-slate-500{% endif %}">
+          text_vec: {{ 'yes' if c.has_text_vec else 'no' }}
+        </span>
+        <span class="px-2 py-0.5 rounded {% if c.has_clip_vec %}bg-purple-100 text-purple-700{% else %}bg-slate-200 text-slate-500{% endif %}">
+          clip_vec: {{ 'yes' if c.has_clip_vec else 'no' }}
+        </span>
+        <span class="text-slate-400 ml-auto">{{ c.metadata }}</span>
+      </div>
+      {% if c.asset_url %}
+        <img src="{{ c.asset_url }}" alt="Extracted asset" class="max-h-40 rounded border bg-white" />
+      {% endif %}
+      {% if c.content %}
+        <p class="text-sm text-slate-700 whitespace-pre-wrap">{{ c.content }}</p>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</section>

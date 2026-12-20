@@ -1,0 +1,6 @@
+__pycache__/
+env/
+.env
+assets/
+uploads/*
+!uploads/text.txt
