@@ -1,37 +1,15 @@
 {% for doc in documents %}
-<tr class="hover:bg-slate-50">
-  <td class="p-3 font-medium text-slate-900">{{ doc.filename }}</td>
-  <td class="p-3 uppercase text-xs">{{ doc.file_type }}</td>
-  <td class="p-3">
-    <span class="px-2 py-0.5 rounded-full text-xs
-      {% if doc.status == 'indexed' %}bg-emerald-100 text-emerald-700
-      {% elif doc.status == 'failed' %}bg-red-100 text-red-700
-      {% else %}bg-amber-100 text-amber-700{% endif %}">
-      {{ doc.status }}
-    </span>
-  </td>
-  <td class="p-3">{{ doc.chunk_count }}</td>
-  <td class="p-3 text-slate-500">{{ doc.created_at }}</td>
-  <td class="p-3 text-right space-x-2">
-    <button
-      hx-get="/admin/documents/{{ doc.id }}/chunks"
-      hx-target="#chunks-panel"
-      class="text-indigo-600 hover:underline text-xs font-medium"
-    >
-      Inspect Chunks
-    </button>
-    <button
-      hx-delete="/admin/documents/{{ doc.id }}"
-      hx-target="#doc-table-body"
-      hx-confirm="Delete {{ doc.filename }} and all its vectors?"
-      class="text-red-600 hover:underline text-xs font-medium"
-    >
-      Delete
-    </button>
+<tr>
+  <td><div class="source-name"><span class="file-icon" aria-hidden="true">▤</span><span>{{ doc.filename }}</span></div></td>
+  <td><span class="file-type">{{ doc.file_type }}</span></td>
+  <td><span class="status-badge {% if doc.status == 'indexed' %}status-indexed{% elif doc.status == 'failed' %}status-failed{% else %}status-pending{% endif %}"><span></span>{{ doc.status }}</span></td>
+  <td>{{ doc.chunk_count }}</td>
+  <td class="muted">{{ doc.created_at }}</td>
+  <td class="row-actions">
+    <button type="button" hx-get="/admin/documents/{{ doc.id }}/chunks" hx-target="#chunks-panel" class="text-button">Inspect</button>
+    <button type="button" hx-delete="/admin/documents/{{ doc.id }}" hx-target="#doc-table-body" hx-confirm="Delete {{ doc.filename }} and all its vectors?" data-delete-filename="{{ doc.filename }}" class="text-button delete-button">Delete</button>
   </td>
 </tr>
 {% else %}
-<tr>
-  <td colspan="6" class="p-6 text-center text-slate-400">No documents uploaded yet.</td>
-</tr>
+<tr><td colspan="6"><div class="empty-state"><span class="empty-icon" aria-hidden="true">✳</span><strong>No documents uploaded yet.</strong><span>Your library is ready when you are.</span><a href="#add-source">Add a source <span aria-hidden="true">↗</span></a></div></td></tr>
 {% endfor %}

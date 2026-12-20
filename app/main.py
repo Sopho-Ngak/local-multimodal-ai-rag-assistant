@@ -1,26 +1,108 @@
 from pathlib import Path
+import logging
+import secrets
 import shutil
-from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
-from fastapi.responses import HTMLResponse
+from urllib.parse import urlsplit
+
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.middleware.sessions import SessionMiddleware
 
-from app.auth import verify_admin
+from app.auth import (
+    SESSION_MAX_AGE,
+    create_admin_session,
+    has_admin_session,
+    revoke_admin_session,
+    valid_admin_credentials,
+    verify_admin,
+)
 from app.config import settings
 from app.db import pool
 from app.ingestion.pipeline import ingest_file
 
 app = FastAPI(title="Local Multimodal RAG Assistant")
+if not settings.session_secret:
+    logging.getLogger(__name__).warning(
+        "SESSION_SECRET is not set; admin sessions will not survive a restart or work across workers."
+    )
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=settings.session_secret or secrets.token_urlsafe(32),
+    session_cookie="rag_admin_session",
+    same_site="strict",
+    https_only=settings.session_https_only,
+    max_age=SESSION_MAX_AGE,
+)
 
 # Serve extracted PDF images / video keyframes so the Admin UI can preview them
 app.mount("/uploads", StaticFiles(directory=settings.upload_dir), name="uploads")
+app.mount("/static", StaticFiles(directory="app/static"), name="static")
 
 templates = Jinja2Templates(directory="app/templates")
+
+
+@app.middleware("http")
+async def prevent_admin_caching(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path in ("/admin", "/login", "/logout") or request.url.path.startswith("/admin/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+@app.get("/login", response_class=HTMLResponse)
+def login_page(request: Request):
+    if has_admin_session(request):
+        return RedirectResponse("/admin", status_code=303)
+    request.session.pop("admin", None)
+    request.session.pop("session_id", None)
+    request.session.setdefault("csrf_token", secrets.token_urlsafe(32))
+    return templates.TemplateResponse(
+        request=request,
+        name="login.html",
+        context={"csrf_token": request.session["csrf_token"]},
+    )
+
+
+@app.post("/login", response_class=HTMLResponse)
+def login(
+    request: Request,
+    username: str = Form(...),
+    password: str = Form(...),
+    csrf_token: str = Form(...),
+):
+    origin = request.headers.get("origin")
+    if origin:
+        parsed = urlsplit(origin)
+        if (parsed.scheme, parsed.netloc) != (request.url.scheme, request.url.netloc):
+            raise HTTPException(status_code=403, detail="Invalid request origin")
+    expected = request.session.get("csrf_token", "")
+    if not expected or not secrets.compare_digest(csrf_token.encode(), expected.encode()):
+        raise HTTPException(status_code=403, detail="Invalid CSRF token")
+    if not valid_admin_credentials(username, password):
+        return templates.TemplateResponse(
+            request=request,
+            name="login.html",
+            context={"csrf_token": expected, "error": "Incorrect username or password."},
+            status_code=401,
+        )
+    session_id = create_admin_session()
+    request.session.clear()
+    request.session.update(admin=username, session_id=session_id, csrf_token=secrets.token_urlsafe(32))
+    return RedirectResponse("/admin", status_code=303)
+
+
+@app.post("/logout")
+def logout(request: Request, _: str = Depends(verify_admin)):
+    revoke_admin_session(request.session["session_id"])
+    request.session.clear()
+    return RedirectResponse("/login", status_code=303)
 
 
 @app.get("/admin", response_class=HTMLResponse)
@@ -30,7 +112,7 @@ def admin_portal(request: Request, user: str = Depends(verify_admin)):
     return templates.TemplateResponse(
         request=request,
         name="admin.html",
-        context={"documents": docs, "user": user},
+        context={"documents": docs, "user": user, "csrf_token": request.session.get("csrf_token", "")},
     )
 
 

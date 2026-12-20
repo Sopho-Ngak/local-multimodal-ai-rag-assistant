@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     admin_username: str = os.getenv("ADMIN_USERNAME")
     admin_password: str = os.environ["ADMIN_PASSWORD"]
     api_key: str = os.environ["API_KEY"]
+    session_secret: str = ""
+    session_https_only: bool = False
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

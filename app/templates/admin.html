@@ -1,75 +1,146 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <title>KB Ingestion Portal</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/htmx.org@2.0.3"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>Knowledge library | Context</title>
+  <link rel="stylesheet" href="/static/portal.css">
+  <script src="https://unpkg.com/htmx.org@2.0.3" defer></script>
+  <script src="/static/portal.js" defer></script>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen">
-  <div class="max-w-5xl mx-auto p-6 space-y-6">
-
-    <!-- Header -->
-    <header class="flex items-center justify-between border-b pb-4">
-      <div>
-        <h1 class="text-2xl font-bold text-slate-900">Knowledge Base Admin Portal</h1>
-        <p class="text-sm text-slate-500">Upload .txt, .pdf, images, or videos → parse, chunk, embed (Ollama + CLIP) → PostgreSQL pgvector</p>
+<body class="portal-page">
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="/admin" aria-label="Context home">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span>context<span class="brand-dot">.</span></span>
+      </a>
+      <div class="sidebar-label">YOUR WORKSPACE</div>
+      <nav aria-label="Workspace navigation">
+        <a class="nav-link active" href="#library" aria-current="page">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H10v16H5.5A1.5 1.5 0 0 1 4 18.5zM10 5h7.5A1.5 1.5 0 0 1 19 6.5V20h-9M13 8h3M13 11h3"/></svg>
+          Knowledge library
+        </a>
+        <a class="nav-link" href="#add-source">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 16V4m-4 4 4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>
+          Add a source
+        </a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="sidebar-note">
+          <span class="note-icon">✳</span>
+          <p><strong>Better context,<br>better answers.</strong><br><span>Give your assistant the knowledge it needs.</span></p>
+        </div>
+        <div class="profile">
+          <span class="avatar">{{ user[:1] | upper }}</span>
+          <div class="profile-details"><strong>{{ user }}</strong><span>Administrator</span></div>
+          {% if csrf_token %}
+          <form action="/logout" method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="sign-out">Sign out</button>
+          </form>
+          {% endif %}
+        </div>
       </div>
-      <span class="text-xs bg-slate-200 px-3 py-1 rounded-full">Admin: {{ user }}</span>
-    </header>
+    </aside>
 
-    <!-- Upload Form -->
-    <section class="bg-white p-6 rounded-xl shadow-sm border">
-      <h2 class="font-semibold mb-3">Ingest New File</h2>
-      <form
-        hx-post="/admin/upload"
-        hx-target="#doc-table-body"
-        hx-encoding="multipart/form-data"
-        hx-indicator="#upload-spinner"
-        class="flex flex-col sm:flex-row gap-3 items-center"
-      >
-        <input
-          type="file"
-          name="file"
-          required
-          accept=".txt,.md,.pdf,.png,.jpg,.jpeg,.webp,.mp4,.mov,.avi,.mkv"
-          class="block w-full text-sm text-slate-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"
-        />
-        <button
-          type="submit"
-          class="px-5 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 whitespace-nowrap"
-        >
-          Upload & Index
-        </button>
-      </form>
-      <div id="upload-spinner" class="htmx-indicator mt-3 text-sm text-indigo-600">
-        Processing file (parsing → chunking → generating embeddings)... please wait.
+    <main class="main-content">
+      <header class="topbar">
+        <div class="breadcrumbs"><span>Workspace</span><span class="breadcrumb-separator">/</span><strong>Knowledge library</strong></div>
+        <div class="topbar-account">
+          <span class="account-chip"><span class="online-dot"></span> Admin: {{ user }}</span>
+          {% if csrf_token %}
+          <form action="/logout" method="post" class="mobile-signout">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="sign-out">Sign out</button>
+          </form>
+          {% endif %}
+        </div>
+      </header>
+
+      <div class="content" id="library">
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow"><span class="eyebrow-line"></span> YOUR KNOWLEDGE BASE</div>
+            <h1>Good answers start <em>here.</em></h1>
+            <p>Manage the sources that make your assistant more knowledgeable.</p>
+          </div>
+          <a class="button button-dark" href="#add-source"><span class="button-plus">+</span> Add a source</a>
+        </div>
+
+        <section class="intro-banner" aria-label="About your knowledge library">
+          <div class="intro-copy">
+            <span class="banner-tag"><span></span> YOUR KNOWLEDGE, CONNECTED</span>
+            <h2>Turn information<br>into <em>understanding.</em></h2>
+            <p>Bring your documents and media together in one place. We'll prepare them for your assistant to find and use.</p>
+            <a href="#add-source" class="banner-link">Add your first source <span aria-hidden="true">↗</span></a>
+          </div>
+          <div class="banner-art" aria-hidden="true">
+            <div class="art-orbit orbit-one"></div><div class="art-orbit orbit-two"></div>
+            <div class="art-card art-card-back"><span></span><i></i><i></i><i></i></div>
+            <div class="art-card art-card-front"><div class="art-spark">✳</div><b>Knowledge,<br>beautifully connected.</b><div class="art-lines"><i></i><i></i></div></div>
+            <div class="art-badge">✦</div>
+          </div>
+        </section>
+
+        <div class="section-heading" id="add-source">
+          <div><div class="eyebrow">01 / ADD KNOWLEDGE</div><h2>Bring something in</h2><p>Choose a file to add to your knowledge base.</p></div>
+          <span class="section-aside">READY TO INDEX</span>
+        </div>
+        <section class="upload-card" aria-label="Upload a source">
+          <form hx-post="/admin/upload" hx-target="#doc-table-body" hx-encoding="multipart/form-data" hx-indicator="#upload-spinner" hx-disabled-elt="find button[type='submit']" id="upload-form">
+            <label class="upload-zone" for="source-file" id="upload-zone">
+              <span class="upload-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 16V4m-4 4 4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg></span>
+              <span class="upload-title">Choose a file <span>or drop it here</span></span>
+              <span class="upload-help">PDF, text, images, and video</span>
+              <span class="file-selection" id="file-selection" aria-live="polite">No file selected</span>
+            </label>
+            <input id="source-file" class="file-input" type="file" name="file" required accept=".txt,.md,.pdf,.png,.jpg,.jpeg,.webp,.mp4,.mov,.avi,.mkv">
+            <div class="upload-footer">
+              <p>Files are parsed, chunked, and indexed for retrieval.</p>
+              <button type="submit" class="button button-dark">
+                <span class="upload-idle"><span class="button-plus">+</span> Upload &amp; index</span>
+                <span class="upload-loading">Indexing...</span>
+              </button>
+            </div>
+            <div id="upload-spinner" class="htmx-indicator upload-progress" role="status">
+              <span class="spinner" aria-hidden="true"></span>
+              Processing your file. This may take a moment...
+            </div>
+            <div id="upload-success" class="upload-success" role="status" hidden>File uploaded and indexed successfully.</div>
+            <div id="request-error" class="request-error" role="alert" hidden></div>
+          </form>
+        </section>
+
+        <div class="section-heading sources-heading">
+          <div><div class="eyebrow">02 / YOUR COLLECTION</div><h2>Source library</h2><p>Everything your assistant can learn from, all in one place.</p></div>
+        </div>
+        <section class="table-card" aria-label="Indexed documents">
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Source name</th><th>Type</th><th>Status</th><th>Chunks</th><th>Added</th><th class="actions-heading">Actions</th></tr></thead>
+              <tbody id="doc-table-body">{% include "partials/doc_rows.html" %}</tbody>
+            </table>
+          </div>
+        </section>
+        <div id="chunks-panel" aria-live="polite"></div>
+        <footer class="footer"><span>Built for better context.</span><span>YOUR KNOWLEDGE WORKSPACE <span aria-hidden="true">✳</span></span></footer>
       </div>
-    </section>
-
-    <!-- Documents Table -->
-    <section class="bg-white rounded-xl shadow-sm border overflow-hidden">
-      <div class="p-4 border-b font-semibold">Indexed Documents</div>
-      <table class="w-full text-sm text-left">
-        <thead class="bg-slate-100 text-slate-600 uppercase text-xs">
-          <tr>
-            <th class="p-3">Filename</th>
-            <th class="p-3">Type</th>
-            <th class="p-3">Status</th>
-            <th class="p-3">Chunks</th>
-            <th class="p-3">Uploaded</th>
-            <th class="p-3 text-right">Actions</th>
-          </tr>
-        </thead>
-        <tbody id="doc-table-body" class="divide-y">
-          {% include "partials/doc_rows.html" %}
-        </tbody>
-      </table>
-    </section>
-
-    <!-- Chunk Inspector Container -->
-    <div id="chunks-panel"></div>
-
+    </main>
   </div>
+  <dialog class="delete-dialog" id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-description">
+    <div class="delete-dialog-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7h16M9 7V4h6v3m3 0-1 12H7L6 7m4 3v6m4-6v6"/></svg>
+    </div>
+    <div class="eyebrow">REMOVE SOURCE</div>
+    <h2 id="delete-title">Delete this source?</h2>
+    <p id="delete-description">This will permanently remove the source and all of its indexed chunks and vectors. This action cannot be undone.</p>
+    <div class="delete-filename" id="delete-filename"></div>
+    <form method="dialog" class="delete-dialog-actions">
+      <button class="button button-cancel" value="cancel" autofocus>Keep source</button>
+      <button class="button button-danger" value="delete">Delete source</button>
+    </form>
+  </dialog>
 </body>
 </html>

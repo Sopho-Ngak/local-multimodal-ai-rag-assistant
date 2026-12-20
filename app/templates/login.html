@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in | Context</title>
+  <link rel="stylesheet" href="/static/portal.css">
+</head>
+<body class="login-page">
+  <main class="login-shell">
+    <section class="login-story">
+      <a class="brand brand-light" href="/login" aria-label="Context home">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span>context<span class="brand-dot">.</span></span>
+      </a>
+      <div class="story-content">
+        <span class="banner-tag"><span></span> A LITTLE MORE CLARITY</span>
+        <h1>Knowledge is<br>better <em>together.</em></h1>
+        <p>A thoughtful home for the information that powers your assistant.</p>
+        <div class="story-art" aria-hidden="true">
+          <div class="story-circle story-circle-one"></div><div class="story-circle story-circle-two"></div>
+          <div class="story-card"><span>✳</span><div><i></i><i></i><i></i></div></div>
+          <div class="story-card-small">✦</div>
+        </div>
+      </div>
+      <div class="story-footer"><span>YOUR KNOWLEDGE WORKSPACE</span><span>MADE FOR GOOD IDEAS ✳</span></div>
+    </section>
+    <section class="login-form-side">
+      <div class="login-mobile-brand">context<span>.</span></div>
+      <div class="login-form-wrap">
+        <div class="eyebrow"><span class="eyebrow-line"></span> WELCOME BACK</div>
+        <h2>Make yourself<br><em>at home.</em></h2>
+        <p>Sign in to manage your knowledge library.</p>
+        {% if error %}<div class="login-error" role="alert">{{ error }}</div>{% endif %}
+        <form action="/login" method="post" class="login-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <label for="username">Username</label>
+          <input id="username" name="username" type="text" autocomplete="username" placeholder="Enter your username" required autofocus>
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+          <button type="submit" class="button button-dark login-button">Sign in <span aria-hidden="true">↗</span></button>
+        </form>
+        <div class="login-assurance"><span aria-hidden="true">✳</span> A quieter space for your knowledge.</div>
+      </div>
+      <div class="login-footnote">CONTEXT <span>•</span> YOUR KNOWLEDGE, CONNECTED</div>
+    </section>
+  </main>
+</body>
+</html>

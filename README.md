@@ -37,7 +37,7 @@ Admins can continuously ingest `.txt`, `.md`, `.pdf` (including embedded images)
 - **Standalone MCP Microservice & Automatic Tool Calling:**
   - Independent MCP server (`mcp-server/`) running over HTTP/SSE exposing live tools (`get_kb_stats`, `calculate`).
   - FastAPI MCP client dynamically discovers tools and binds them to `gemma4:e2b` via LangChain—the assistant autonomously decides when to query RAG, invoke an MCP tool, or both.
-- **Production-Ready API & Auth:** FastAPI backend protected by `X-API-Key` for external frontend integrations and HTTP Basic Auth for the internal Admin Portal.
+- **API & Auth:** FastAPI backend protected by `X-API-Key` for external frontend integrations and a login session for the internal Admin Portal.
 
 ---
 
@@ -116,7 +116,7 @@ local-multimodal-rag-mcp/
 │   ├── app/
 │   │   ├── main.py                     # FastAPI routes (API + Admin UI)
 │   │   ├── config.py                   # Pydantic settings
-│   │   ├── auth.py                     # Basic Admin Auth & X-API-Key verification
+│   │   ├── auth.py                     # Admin sessions & X-API-Key verification
 │   │   ├── db.py                       # psycopg connection pool with pgvector
 │   │   ├── ingestion/                  # Multimodal parsing, chunking, dual embeddings
 │   │   ├── retrieval/                  # Hybrid search (RRF), reranker, media fetcher
@@ -189,7 +189,20 @@ CHUNK_OVERLAP=150
 ADMIN_USERNAME=admin
 ADMIN_PASSWORD=change_me_strong_password
 API_KEY=dev-secret-api-key-123
+SESSION_SECRET=replace_with_a_random_secret
+# Set to true when serving over HTTPS.
+SESSION_HTTPS_ONLY=false
 ```
+
+Generate `SESSION_SECRET` with `python -c "import secrets; print(secrets.token_urlsafe(32))"`
+and keep it private. Without it, sessions are invalidated on restart and do not
+work across multiple workers. Set `SESSION_HTTPS_ONLY=true` when the portal is
+served over HTTPS; use HTTPS whenever the portal is accessed over a network.
+The admin portal requires an eight-hour login session; HTTP Basic authentication
+is no longer accepted for admin routes. Sessions are stored in PostgreSQL and
+revoked on sign-out. The app creates the `admin_sessions` table on first login;
+the database user needs permission to create it, or an administrator can create
+it in advance using the table definition in `sql/init_db.sql`.
 
 Start the FastAPI server:
 

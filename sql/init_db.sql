@@ -46,6 +46,12 @@ CREATE TABLE chat_messages (
     created_at      TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- Admin sessions are checked and revoked server-side on sign-out.
+CREATE TABLE IF NOT EXISTS admin_sessions (
+    session_id      TEXT PRIMARY KEY,
+    expires_at      TIMESTAMPTZ NOT NULL
+);
+
 -- ============================================================
 -- INDEXING STRATEGIES (Crucial for large document collections)
 -- ============================================================
